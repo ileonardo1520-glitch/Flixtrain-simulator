@@ -1,224 +1,261 @@
 <!doctype html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>FlixTrain Vectron 3D</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>European Vectron 3D Simulator</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9fc8e3;font-family:Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Arial,sans-serif}
 #game{position:fixed;inset:0}canvas{display:block}
-#top{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
-.pill{background:#101820dc;color:white;padding:8px 11px;border-radius:10px;font-size:13px;font-weight:bold}
-#controls{position:fixed;left:10px;right:10px;bottom:10px;display:flex;gap:10px;align-items:end;justify-content:space-between;pointer-events:none}
-.panel{pointer-events:auto;background:#101820df;color:white;border:1px solid #ffffff35;border-radius:13px;padding:10px;min-width:145px}
-.panel label{display:block;font-size:12px;margin:4px 0}
-input,select,button{accent-color:#18a85b}
-input[type=range]{width:100%}
-button,select{border:0;border-radius:8px;padding:9px;font-weight:bold}
-button{background:#18a85b;color:white}
-#help{font-size:11px;color:#d7e5ed;max-width:180px;line-height:1.35}
-@media(max-width:600px){.panel{min-width:125px;padding:8px}.pill{font-size:11px;padding:7px}#help{display:none}}
+#top{position:fixed;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.panel{background:#07121ddd;border:1px solid #6d8499aa;border-radius:10px;padding:8px 11px;box-shadow:0 3px 14px #0008;font-size:12px}
+#brand{font-weight:bold;font-size:14px;letter-spacing:.5px}#status{text-align:right;line-height:1.55}
+#dash{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);width:min(760px,96vw);background:#07121df2;border:1px solid #8397a8;border-radius:14px;padding:10px;box-shadow:0 4px 20px #000b}
+#readouts{display:flex;justify-content:space-around;align-items:center;text-align:center;gap:6px;margin-bottom:8px}
+.metric{min-width:65px}.num{font-size:23px;font-weight:bold;font-variant-numeric:tabular-nums}.unit{font-size:10px;color:#aab8c5}
+#controls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+button,select{background:#263b4d;color:#fff;border:1px solid #7790a3;border-radius:8px;padding:9px 5px;font-weight:bold;font-size:12px;min-height:38px}
+button:active{background:#39739b}button.on{background:#176d52;border-color:#64d5a5}
+#sliders{display:flex;gap:14px;align-items:center;margin-top:8px;font-size:11px;color:#c5d0da}input[type=range]{width:100%;accent-color:#36c18b}
+#help{position:fixed;left:8px;bottom:155px;max-width:225px;pointer-events:none;font-size:11px;line-height:1.5}
+#toast{position:fixed;top:65px;left:50%;transform:translateX(-50%);background:#06101ddd;border:1px solid #9aabba;border-radius:9px;padding:8px 13px;font-size:12px;display:none}
+@media(max-width:520px){#dash{bottom:5px;padding:7px}#controls{grid-template-columns:repeat(4,1fr)}button,select{font-size:10px;padding:7px 3px;min-height:34px}.num{font-size:19px}#help{bottom:205px;max-width:160px;font-size:10px}#readouts{margin-bottom:5px}.panel{padding:7px;font-size:10px}}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <div id="top">
- <div class="pill">FLIXTRAIN · VECTRON</div>
- <div class="pill" id="speed">0 km/h</div>
+ <div class="panel"><div id="brand">EUROPEAN VECTRON · 3D</div><div id="company">FlixTrain · BR 193</div></div>
+ <div class="panel" id="status">Strecke: Berlin → Frankfurt<br>km 000.0 · Fahrplanfahrt</div>
 </div>
-<div id="controls">
- <div class="panel">
-  <label for="company">Zuggesellschaft</label>
-  <select id="company"><option>FlixTrain</option><option>DB</option><option>DB Cargo</option></select>
-  <label for="throttle">Leistung <span id="tv">0%</span></label>
-  <input id="throttle" type="range" min="0" max="100" value="0">
-  <label for="brake">Bremse <span id="bv">0%</span></label>
-  <input id="brake" type="range" min="0" max="100" value="0">
+<div id="help" class="panel">Fahren: Regler oder W/S<br>Kamera: Außen / Führerstand<br>Ansicht im Querformat empfohlen</div>
+<div id="toast"></div>
+<div id="dash">
+ <div id="readouts">
+  <div class="metric"><div class="num" id="speed">0</div><div class="unit">km/h</div></div>
+  <div class="metric"><div class="num" id="target">160</div><div class="unit">AFB-Ziel</div></div>
+  <div class="metric"><div class="num" id="brake">0</div><div class="unit">Bremse %</div></div>
+  <div class="metric"><div class="num" id="distance">0.0</div><div class="unit">Strecken-km</div></div>
  </div>
- <div class="panel">
-  <button id="camera">Kamera wechseln</button>
-  <div id="help">Tipp: Querformat verwenden. Mit Leistung fährt der Zug los, mit Bremse wird er langsamer.</div>
+ <div id="controls">
+  <button id="camera">Führerstand</button><button id="lights">Licht AUS</button><button id="doors">Türen ZU</button><button id="horn">Signalhorn</button>
+  <button id="afb" class="on">AFB EIN</button><button id="brakeBtn">Bremse</button>
+  <select id="companySelect"><option>FlixTrain</option><option>DB Fernverkehr</option><option>DB Cargo</option><option>SBB</option><option>ÖBB</option><option>RegioJet</option><option>ČD</option><option>CFL</option><option>SNCB</option></select>
+  <select id="routeSelect"><option>Berlin – Frankfurt – Koblenz – Mannheim – München</option><option>Zürich – Basel – Bern – Lausanne</option><option>Wien – Linz – Salzburg – Innsbruck</option><option>Praha – Brno – Ostrava</option><option>Luxembourg – Liège – Bruxelles</option></select>
+ </div>
+ <div id="sliders">
+  <label style="min-width:80px">Leistung <b id="powerVal">0%</b></label><input id="power" type="range" min="0" max="100" value="0">
+  <label style="min-width:70px">AFB <b id="afbVal">160</b></label><input id="afbSpeed" type="range" min="40" max="230" value="160">
  </div>
 </div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc8e3);scene.fog=new THREE.Fog(0x9fc8e3,70,260);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,600);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.getElementById('game').appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xe8f5ff,0x65705b,2));
-const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(-35,60,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
-const mat=(c,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
-const green=mat(0x087d43,.45,.25),darkgreen=mat(0x075b35,.55,.2),white=mat(0xf0f1ec,.45,.25),black=mat(0x15191b,.8,.15),rubber=mat(0x090b0c),steel=mat(0x737d83,.35,.8),glass= new THREE.MeshStandardMaterial({color:0x172b38,roughness:.18,metalness:.45}),red=mat(0xd71920,.45,.2),yellow=mat(0xffd64b,.35,.1);
-function box(parent,w,h,d,x,y,z,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-function cyl(parent,r1,r2,len,x,y,z,m,rotZ=0){let o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,16),m);o.rotation.z=rotZ;o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
-function line(parent,pts,r,m){let curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));let o=new THREE.Mesh(new THREE.TubeGeometry(curve,24,r,8,false),m);parent.add(o);return o}
-const ground=box(scene,500,.3,60,0,-.35,0,mat(0x65834c));ground.receiveShadow=true;
-const trackmat=mat(0x42484b,.85), sleeper=mat(0x393d3f), ballast=mat(0x666967);
-for(let z of [-1.15,1.15]){box(scene,.16,.12,500,0,.03,z,steel)}
-for(let x=-250;x<250;x+=2.2)box(scene,1.65,.16,4.2,x,-.06,0,sleeper);
-box(scene,500,.18,7,0,-.2,0,ballast);
-for(let z of [-3.3,3.3]){box(scene,.12,.08,500,0,.04,z,steel)}
-// Catenary masts and wires
-for(let x=-230;x<240;x+=32){box(scene,.22,10,.22,x,4.8,-4.2,steel);box(scene,5.4,.16,.16,x,9.25,-4.2,steel);line(scene,[[x-2.6,9.2,-4.2],[x,9.0,0],[x+2.6,9.2,4.2]],.035,steel);box(scene,.12,2,.12,x,8,-4.2,steel)}
-line(scene,[[-250,9.1,0],[0,9.1,0],[250,9.1,0]],.025,steel);
-// trees and distant hills
-for(let i=0;i<95;i++){let x=-240+Math.random()*480,z=(Math.random()<.5?-1:1)*(12+Math.random()*35),h=3+Math.random()*5;let trunk= new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,h*.45,7),mat(0x5b4129));trunk.position.set(x,h*.22,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.5+Math.random(),h*.75,7),mat(0x285c35));crown.position.set(x,h*.75,z);crown.castShadow=true;scene.add(crown)}
-// Detailed Vectron locomotive. Long axis is X; cab noses at both ends.
-const loco=new THREE.Group();scene.add(loco);
-const bodyGroup=new THREE.Group();loco.add(bodyGroup);
-const base=box(bodyGroup,18,3.35,3.15,0,2.05,0,green);
-base.geometry.dispose(); // use a shaped shell below for distinctive Vectron cab ends
-bodyGroup.remove(base);
-box(bodyGroup,12.8,2.65,3.0,0,2.0,0,green); // central long body
-// sloped cab noses, built from beveled-looking stacked sections
-for(const s of [-1,1]){
- const cab=box(bodyGroup,2.65,2.85,3.0,s*7.45,1.95,0,green);
- cab.rotation.z=s===1?-.10:.10;
- const lower=box(bodyGroup,2.9,.75,3.04,s*7.45,.78,0,darkgreen);
- lower.rotation.z=s===1?-.10:.10;
- // front face panel, windshield pair facing outward
- const face=box(bodyGroup,.10,1.05,2.34,s*8.78,2.5,0,darkgreen);
- for(let zz of [-.61,.61]){
-  const wind=box(bodyGroup,.07,.82,.94,s*8.85,2.85,zz,glass);
-  wind.rotation.z=s===1?-.08:.08;
-  // windshield rubber borders
-  box(bodyGroup,.08,.08,1.02,s*8.9,3.3,zz,black);
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc4df);scene.fog=new THREE.Fog(0x9bc4df,180,850);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,1600);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe4f3ff,0x59604b,2.0));
+const sun=new THREE.DirectionalLight(0xfff0d7,2.5);sun.position.set(-80,130,70);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.75,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const steel=mat(0x424b54,.34,.8),dark=mat(0x171d22,.65,.25),glass= new THREE.MeshStandardMaterial({color:0x18394a,metalness:.45,roughness:.16,transparent:true,opacity:.72}),rubber=mat(0x111315),railmat=mat(0x59616a,.3,.85),wood=mat(0x7d6040),grass=mat(0x4f7650),concrete=mat(0x858b8e),white=mat(0xe7e9e7),yellow=mat(0xe7c74d);
+function box(parent,x,y,z,w,h,d,material){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function cyl(parent,x,y,z,r1,r2,len,material,rotZ=0){let o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,len,16),material);o.position.set(x,y,z);o.rotation.z=rotZ;o.castShadow=true;parent.add(o);return o}
+const world=new THREE.Group();scene.add(world);
+const train=new THREE.Group();world.add(train);
+let bodyMat=mat(0x087d4d,.35,.48),stripeMat=mat(0xf1f1e8,.3,.3),accent=mat(0x20272d,.3,.6);
+function buildLoco(){
+ train.clear();
+ // Detailed Vectron-inspired electric locomotive body, front faces toward -Z
+ box(train,0,1.55,0,3.05,2.1,13.2,bodyMat);
+ box(train,0,2.63,.1,2.8,.22,12.9,accent);
+ // lower chassis and buffer beam
+ box(train,0,.58,0,3.18,.52,12.8,dark);
+ for(let z of [-6.25,6.25]){box(train,0,.67,z,3.05,.48,.42,accent);for(let x of [-1.12,1.12]){cyl(train,x,.77,z-.12,.19,.19,.25,steel,Math.PI/2);}}
+ // sloped cab noses and panoramic windshields
+ for(let z of [-5.1,5.1]){
+   let nose=box(train,0,1.83,z,2.92,1.55,2.5,bodyMat);nose.rotation.x=(z<0?-.13:.13);
+   let wind=box(train,0,2.43,z+(z<0?-.93:.93),2.22,.78,.08,glass);wind.rotation.x=(z<0?-.14:.14);
+   box(train,0,2.0,z+(z<0?-1.27:1.27),2.7,.12,.08,accent);
+   for(let x of [-1.05,1.05]){let lamp=new THREE.Mesh(new THREE.CircleGeometry(.17,20),mat(0xffe6a1,.25));lamp.position.set(x,1.35,z+(z<0?-1.27:1.27));lamp.rotation.y=(z<0?0:Math.PI);train.add(lamp);lamp.userData.lamp=true;}
+   box(train,0,.92,z+(z<0?-1.34:1.34),.75,.28,.1,accent);
+   for(let x of [-.9,.9])box(train,x,1.13,z+(z<0?-1.32:1.32),.25,.25,.12,white);
  }
- // front lights, buffers, coupler
- for(let zz of [-.98,.98]){
-  let lamp=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.08,20),yellow);lamp.rotation.x=Math.PI/2;lamp.position.set(s*8.9,1.58,zz);bodyGroup.add(lamp);
-  cyl(bodyGroup,.18,.18,.38,s*8.95,1.05,zz,steel,Math.PI/2);
+ // side doors, windows, ventilation grilles, stripe
+ for(let side of [-1,1]){
+  box(train,side*1.535,1.55,0,.035,.23,12.4,stripeMat);
+  for(let z of [-3.6,-1.7,.4,2.5,4.2]){
+   box(train,side*1.55,2.12,z,.035,.65,.92,glass);
+   box(train,side*1.57,1.46,z+.68,.035,.82,.055,accent);
+  }
+  for(let z of [-2.7,-2.35,-2,-1.65,1.7,2.05,2.4,2.75])box(train,side*1.56,1.05,z,.035,.38,.09,steel);
+  for(let z of [-4.3,4.3])box(train,side*1.56,1.2,z,.05,.52,.62,accent);
  }
- box(bodyGroup,.48,.28,.45,s*9.02,.58,0,black);
- box(bodyGroup,.55,.18,.45,s*9.25,.55,0,steel);
- // red tail marker lamps
- for(let zz of [-.95,.95]){let l=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.07,16),red);l.rotation.x=Math.PI/2;l.position.set(s*8.92,1.35,zz);bodyGroup.add(l)}
-}
-// side green-white Flix stripe and dark lower skirt
-box(bodyGroup,16.9,.36,3.08,0,1.55,0,darkgreen);
-box(bodyGroup,16.4,.19,3.12,0,2.12,0,white);
-box(bodyGroup,16.8,.52,3.12,0,.55,0,black);
-// side ventilation panels
-for(let s of [-1,1])for(let x=-4.9;x<=4.9;x+=1.1){box(bodyGroup,.62,.75,.035,x,2.5,s*1.52,black);for(let j=0;j<4;j++)box(bodyGroup,.48,.035,.045,x,2.25+j*.15,s*1.55,steel)}
-// roof and roof equipment
-box(bodyGroup,13.8,.28,2.6,0,3.45,0,mat(0x536067,.5,.5));
-for(let x of [-4.6,-2.4,0,2.4,4.6])box(bodyGroup,.65,.3,1.2,x,3.73,0,steel);
-for(let s of [-1,1]){
- // pantograph frame with articulated arms
- const p=new THREE.Group();p.position.set(s*2.7,3.78,0);bodyGroup.add(p);
- line(p,[[-.85,0,0],[-.35,.8,0],[.35,.8,0],[.85,0,0]],.075,black);
- line(p,[[-.72,.05,0],[-.25,1.35,0],[.25,1.35,0],[.72,.05,0]],.06,steel);
- box(p,1.8,.07,.16,0,1.36,0,black);
-}
-// bogies and wheels: two detailed two-axle trucks
-for(let s of [-1,1]){
- const bx=s*5.25;
- box(bodyGroup,4.25,.55,2.75,bx,.53,0,black);
- for(let xx of [bx-1.25,bx+1.25]){
-  for(let zz of [-1.35,1.35]){
-   let w=new THREE.Mesh(new THREE.CylinderGeometry(.58,.58,.22,24),rubber);w.rotation.x=Math.PI/2;w.position.set(xx,.62,zz);w.castShadow=true;bodyGroup.add(w);
-   let hub=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.24,20),steel);hub.rotation.x=Math.PI/2;hub.position.set(xx,.62,zz*1.02);bodyGroup.add(hub);
+ // bogies, wheelsets, springs, axles
+ for(let z of [-4.4,4.4]){
+  box(train,0,.43,z,2.6,.38,3.1,steel);
+  for(let zz of [-1.0,1.0]){
+   cyl(train,-1.18,.48,z+zz,.52,.52,.22,rubber,Math.PI/2);
+   cyl(train,1.18,.48,z+zz,.52,.52,.22,rubber,Math.PI/2);
+   cyl(train,0,.48,z+zz,.11,.11,2.5,steel,Math.PI/2);
+   for(let x of [-1.18,1.18])cyl(train,x,.88,z+zz,.16,.16,.28,yellow);
   }
+  for(let x of [-1.15,1.15])for(let zz of [-.65,.65])cyl(train,x,.93,z+zz,.12,.12,.36,steel);
  }
- // suspension details and axle boxes
- for(let xx of [bx-1.25,bx+1.25])for(let zz of [-1.48,1.48])box(bodyGroup,.42,.45,.22,xx,1.08,zz,steel);
+ // roof equipment: pantographs, insulators, HVAC, resistors
+ for(let z of [-3.5,0,3.5]){
+  box(train,0,2.79,z,1.6,.2,1.5,steel);
+  for(let x of [-.48,.48])box(train,x,2.98,z,.15,.25,.15,accent);
+ }
+ for(let z of [-2.2,2.2]){
+  for(let x of [-.7,.7])cyl(train,x,3.1,z,.07,.07,.58,yellow);
+  let p=new THREE.Group();p.position.set(0,3.12,z);train.add(p);
+  for(let x of [-.72,.72]){let leg=box(p,x,.28,0,.07,.56,.07,steel);leg.rotation.z=x*.6}
+  box(p,0,.56,0,1.55,.07,.07,steel);
+ }
+ // couplers and hoses
+ for(let z of [-6.75,6.75]){cyl(train,0,.73,z,.15,.15,.7,steel,Math.PI/2);for(let x of [-.35,.35])cyl(train,x,.66,z,.045,.045,.42,rubber,Math.PI/2)}
+ // windscreen wipers
+ for(let z of [-6.38,6.38])for(let x of [-.55,.55]){let w=box(train,x,2.0,z,.045,.62,.045,dark);w.rotation.z=x*.65}
 }
-// destination / company name panel texture
-const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;const ctx=signCanvas.getContext('2d');
-const signTex=new THREE.CanvasTexture(signCanvas);
-const signMat=new THREE.MeshBasicMaterial({map:signTex,transparent:true});
-const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.2,.72),signMat);sign.position.set(0,2.75,1.58);bodyGroup.add(sign);sign.rotation.y=0;
-function companyStyle(name){let body=green, stripe=white, txt='#ffffff';if(name==='DB'){body=mat(0xe7e9e7,.5,.2);stripe=red;txt='#d71920'}if(name==='DB Cargo'){body=mat(0xe7e9e7,.5,.2);stripe=red;txt='#d71920'}
- bodyGroup.traverse(o=>{if(o.isMesh&&o.material===green)o.material=body;else if(o.isMesh&&o.material===white)o.material=stripe});
- ctx.clearRect(0,0,512,128);ctx.fillStyle=name==='FlixTrain'?'#087d43':'#f1f1ee';ctx.fillRect(0,0,512,128);ctx.fillStyle=txt;ctx.font='bold 76px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name==='DB Cargo'?'DB CARGO':name.toUpperCase(),256,65);signTex.needsUpdate=true;
+buildLoco();
+let coaches=[];
+function addCoach(z,color=0xeeeeea, stripe=0x15935b){
+ const g=new THREE.Group();world.add(g);g.position.z=z;coaches.push(g);
+ const bm=mat(color,.45,.28),sm=mat(stripe,.4,.2);
+ box(g,0,1.45,0,2.9,2.25,18,bm);box(g,0,.65,0,2.95,.35,18,dark);
+ box(g,0,1.12,0,2.94,.18,17.8,sm);
+ for(let s of [-1,1])for(let zz=-7.5;zz<=7.5;zz+=2.35)box(g,s*1.46,1.95,zz,.04,.65,1.35,glass);
+ for(let z of [-6,6])for(let x of [-1,1])cyl(g,x,.45,z,.43,.43,.18,rubber,Math.PI/2);
 }
-companyStyle('FlixTrain');
-// passenger coaches behind locomotive
-const coaches=new THREE.Group();scene.add(coaches);
-function makeCoach(x){let g=new THREE.Group();coaches.add(g);g.position.x=x;
- box(g,13,2.8,3.0,0,1.9,0,mat(0xe9ecea,.45,.25));box(g,13,.24,3.05,0,.65,0,black);box(g,12.8,.22,3.08,0,1.45,0,green);
- for(let xx=-5.3;xx<=5.31;xx+=1.45){box(g,.95,.9,.035,xx,2.25,1.52,glass);box(g,.95,.9,.035,xx,2.25,-1.52,glass)}
- for(let bx of [-4.2,4.2]){box(g,2.2,.45,2.5,bx,.55,0,black);for(let xx of [bx-.65,bx+.65])for(let zz of [-1.25,1.25]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.2,20),rubber);w.rotation.x=Math.PI/2;w.position.set(xx,.5,zz);g.add(w)}}
- return g}
-for(let i=0;i<3;i++)makeCoach(-17-i*13);
-
-// Realistischere Umgebung: sanfte Hügel, Felder, Bahnsteige und ein kleiner Bahnhof
-const hillMat = mat(0x78966a), fieldMat = mat(0x78985b), platformMat = mat(0x8c9293);
-for (let side of [-1, 1]) {
-  // breite, sanfte Hügel im Hintergrund
-  for (let i=0; i<9; i++) {
-    const x=-210+i*52, z=side*(48+(i%3)*9), r=18+(i%4)*5, h=7+(i%3)*4;
-    const hill=new THREE.Mesh(new THREE.SphereGeometry(1,18,12), hillMat);
-    hill.scale.set(r,h,r*0.72); hill.position.set(x,h-1,z); hill.receiveShadow=true; scene.add(hill);
-  }
-  // Felder und kleine Wiesenflächen
-  for (let i=0;i<18;i++) {
-    const x=-230+i*26, z=side*(20+(i%4)*7);
-    const patch=box(scene,22,.08,12,x,-.12,z,fieldMat);
-    patch.rotation.y=(i%2)*.08;
-  }
+for(let i=0;i<4;i++)addCoach(17+i*19);
+const npcTrains=[];
+function addNpcTrain(z){
+ let g=new THREE.Group();world.add(g);g.position.set(0,0,z);npcTrains.push(g);
+ const c=mat(0xb9c2c9,.4,.3),red=mat(0xb8212d,.4,.2);
+ box(g,0,1.25,0,2.8,1.8,34,c);box(g,0,1.0,0,2.85,.16,33,red);
+ for(let s of [-1,1])for(let zz=-14;zz<15;zz+=3)box(g,s*1.41,1.55,zz,.04,.52,1.7,glass);
+ for(let zz of [-13,-7,0,7,13])for(let x of [-1,1])cyl(g,x,.43,zz,.4,.4,.16,rubber,Math.PI/2);
 }
-// Bahnsteige parallel zum Gleis, mit Kante und taktilem Leitstreifen
-for (let side of [-1,1]) {
-  box(scene,150,.48,4.2,28,.02,side*5.25,platformMat);
-  box(scene,150,.13,.22,28,.32,side*3.25,yellow);
-  box(scene,150,.035,1.05,28,.275,side*4.05,mat(0xb9b6a9));
-  // Bahnsteiglampen
-  for(let x=-42;x<105;x+=18) {
-    box(scene,.16,4.3,.16,x,2.4,side*6.8,steel);
-    box(scene,.9,.13,.42,x,4.55,side*6.8,yellow);
-  }
-  // Bänke und Abfallbehälter
-  for(let x=-8;x<90;x+=32) {
-    box(scene,2.1,.12,.55,x,.9,side*5.6,mat(0x4b514f));
-    box(scene,2.1,.55,.12,x,.58,side*5.85,mat(0x6b4c32));
-    box(scene,.45,.8,.45,x+5,.72,side*5.7,mat(0x3e5554));
-  }
+addNpcTrain(95);addNpcTrain(-150);
+const scenery=new THREE.Group();world.add(scenery);
+function tree(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scenery.add(g);
+ cyl(g,0,1.1,0,.17,.22,2.2,wood);
+ for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.ConeGeometry(1.0-i*.16,2.1,7),grass);crown.position.y=2.3+i*.55;crown.castShadow=true;g.add(crown)}
 }
-// Empfangsgebäude mit Glasfront, Dach und Bahnsteigüberdachung
-const station = new THREE.Group(); scene.add(station); station.position.set(44,0,10.4);
-const wall=mat(0xd8d7ce), roofMat=mat(0x3c474c), windowMat=mat(0x284451,.2,.3);
-box(station,22,4.2,7,0,2.1,0,wall);
-box(station,23,.35,8,0,4.35,0,roofMat);
-box(station,22,2.0,.08,0,2.45,3.54,windowMat);
-box(station,22,2.0,.08,0,2.45,-3.54,windowMat);
-for(let x=-9;x<=9;x+=3) {
-  box(station,.12,2.4,.15,x,2.4,3.62,steel);
-  box(station,.12,2.4,.15,x,2.4,-3.62,steel);
+function house(x,z){
+ const g=new THREE.Group();g.position.set(x,0,z);scenery.add(g);
+ box(g,0,1.1,0,5,2.2,5,mat([0xd8c8a9,0xc6d0d5,0xe0d4c2][Math.floor(Math.random()*3)]));
+ let roof= new THREE.Mesh(new THREE.ConeGeometry(3.9,1.8,4),mat(0x874c3b));roof.position.y=3;roof.rotation.y=Math.PI/4;g.add(roof);
+ for(let s of [-1,1])box(g,s*1.2,1.25,2.53,.7,.8,.05,glass);
 }
-box(station,2.1,2.8,.18,0,1.45,3.66,mat(0x46545a));
-box(station,27,.18,4.5,0,4.0,-5.7,roofMat);
-for(let x=-12;x<=12;x+=6) box(station,.18,3.8,.18,x,1.9,-5.7,steel);
-// Station name board, readable from the track
-const boardCanvas=document.createElement('canvas'); boardCanvas.width=512; boardCanvas.height=128;
-const bctx=boardCanvas.getContext('2d'); bctx.fillStyle='#087d43'; bctx.fillRect(0,0,512,128);
-bctx.fillStyle='white'; bctx.font='bold 62px Arial'; bctx.textAlign='center'; bctx.textBaseline='middle'; bctx.fillText('BAHNHOF  ·  FLIXSTADT',256,65);
-const boardTex=new THREE.CanvasTexture(boardCanvas);
-const board=new THREE.Mesh(new THREE.PlaneGeometry(10,.95),new THREE.MeshBasicMaterial({map:boardTex}));
-board.position.set(0,5.25,3.72); station.add(board);
-// A few distant houses with pitched roofs
-for(let i=0;i<12;i++) {
-  const x=-190+i*34, z=(i%2?1:-1)* (36+(i%3)*4);
-  const house=new THREE.Group(); scene.add(house); house.position.set(x,0,z);
-  box(house,7,4.2,6,0,2.1,0,mat(i%2?0xd4c9b3:0xc9d1d1));
-  const roof=new THREE.Mesh(new THREE.ConeGeometry(5.2,2.5,4),mat(0x75483a));
-  roof.rotation.y=Math.PI/4; roof.position.y=5.45; house.add(roof);
-  box(house,1.1,1.5,.08,0,2.2,3.05,windowMat);
+function platform(z){
+ box(scenery,-5,.18,z,3,.36,36,concrete);
+ for(let i=0;i<18;i++)box(scenery,-6.2,.39,z-17+i*2,.18,.04,.18,yellow);
 }
-
-const clock=new THREE.Clock();let speed=0,camMode=0;const throttle=document.getElementById('throttle'),brake=document.getElementById('brake');
-throttle.oninput=()=>document.getElementById('tv').textContent=throttle.value+'%';brake.oninput=()=>document.getElementById('bv').textContent=brake.value+'%';
-document.getElementById('company').onchange=e=>companyStyle(e.target.value);
-document.getElementById('camera').onclick=()=>camMode=(camMode+1)%3;
-function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);let power=+throttle.value/100,br=+brake.value/100;speed+=power*2.2*dt-br*5*dt;speed=Math.max(0,Math.min(speed,42));loco.position.x+=speed*dt;coaches.position.x=loco.position.x;
- // looping scenery illusion
- if(loco.position.x>100)loco.position.x=-100;
- document.getElementById('speed').textContent=Math.round(speed*3.6)+' km/h';
- if(camMode===0){camera.position.set(loco.position.x+22,10,19);camera.lookAt(loco.position.x,2,0)}
- else if(camMode===1){camera.position.set(loco.position.x-12,5,0);camera.lookAt(loco.position.x+15,2,0)}
- else{camera.position.set(loco.position.x+8,3.5,1.1);camera.lookAt(loco.position.x+25,2,0)}
- renderer.render(scene,camera)}
-animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+for(let z=-330;z<650;z+=28){
+ for(let side of [-1,1]){tree(side*(13+Math.random()*18),z+Math.random()*12);if(Math.random()>.45)house(side*(23+Math.random()*18),z+Math.random()*12)}
+}
+const ground=box(world,0,-.55,120,180,.5,1100,grass);
+for(let x of [-1.05,1.05]){box(world,x,-.05,120,.16,.18,1100,railmat);for(let z=-420;z<680;z+=2.5)box(world,0,-.18,z,3.4,.18,.32,wood)}
+// overhead catenary poles and wires
+for(let z=-400;z<700;z+=42){
+ for(let x of [-4.2,4.2]){box(world,x,3.3,z,.18,6.6,.18,steel);box(world,0,6.45,z,8.5,.12,.12,steel)}
+ let wire=cyl(world,0,6.15,z+20,.025,.025,42,steel);wire.rotation.x=Math.PI/2;
+}
+const stationMarkers=[
+ {km:0,name:'Berlin Hauptbahnhof'},{km:82,name:'Leipzig Hauptbahnhof'},{km:190,name:'Erfurt Hauptbahnhof'},{km:300,name:'Frankfurt (Main) Hauptbahnhof'},{km:385,name:'Koblenz Hauptbahnhof'},{km:470,name:'Mannheim Hauptbahnhof'},{km:620,name:'München Hauptbahnhof'}
+];
+let stationSigns=[];
+function makeStationSign(z,label){
+ box(scenery,-7.2,2.4,z,4.2,1.3,.16,mat(0x173b60));box(scenery,-7.2,1.6,z,.14,1.5,.14,steel);
+ // label on a small in-world sign via canvas texture
+ const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#153a60';ctx.fillRect(0,0,512,128);ctx.fillStyle='white';ctx.font='bold 34px Arial';ctx.fillText(label.slice(0,25),18,78);
+ let t=new THREE.CanvasTexture(c);let m=new THREE.Mesh(new THREE.PlaneGeometry(3.9,.95),new THREE.MeshBasicMaterial({map:t}));m.position.set(-7.2,2.42,z-.095);scenery.add(m);
+}
+for(let s of stationMarkers){makeStationSign(s.km*.42,s.name)}
+// simple station platforms at several locations
+for(let z of [0,80*.42,190*.42,300*.42,385*.42,470*.42,620*.42])platform(z);
+const cab=new THREE.Group();scene.add(cab);
+const cabMat=mat(0x202a30,.65,.2),screenMat=new THREE.MeshStandardMaterial({color:0x071a19,emissive:0x073b31,emissiveIntensity:.8});
+box(cab,0,0,0,3.8,.18,2.0,cabMat);box(cab,0,-.6,-.9,3.8,1.2,.15,cabMat);
+box(cab,0,.75,-.9,3.8,.12,.15,cabMat);
+for(let x of [-1.55,1.55])box(cab,x,.15,-.9,.12,1.4,.12,cabMat);
+box(cab,0,.1,-.81,2.9,.92,.035,glass);
+box(cab,0,-.28,-.45,3.3,.35,.8,cabMat);
+for(let x of [-1.05,0,1.05]){box(cab,x,-.02,-.35,.72,.36,.04,screenMat);for(let k=0;k<3;k++)box(cab,x-.22+k*.22,-.32,-.22,.09,.16,.1,steel)}
+let wheel=new THREE.Mesh(new THREE.TorusGeometry(.24,.055,10,24),steel);wheel.position.set(-.65,-.05,.15);cab.add(wheel);
+const personGroup=new THREE.Group();scene.add(personGroup);
+for(let i=0;i<8;i++){let p=new THREE.Group();personGroup.add(p);let shirt=mat([0x263e79,0x9b5938,0x426b4c,0x6a477d][i%4]);cyl(p,0,1.15,0,.16,.16,.55,shirt);let head=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),mat(0xd1a27d));head.position.y=1.58;p.add(head);for(let x of [-.09,.09])box(p,x,.55,0,.09,.65,.09,dark);p.position.set(-7.8,0,(i-4)*2.5+25)}
+let speed=0,dist=0,power=0,brake=0,target=160,afb=true,lights=false,doors=false,inside=false,hornUntil=0,company='FlixTrain',route=0;
+const companyStyles={
+ 'FlixTrain':[0x087d4d,0xf1f1e8,0x087d4d],
+ 'DB Fernverkehr':[0xd8dcdf,0xe32636,0xc51f30],
+ 'DB Cargo':[0xd5d9dc,0xe32636,0xb51f2b],
+ 'SBB':[0xd9d9d9,0xd51f2a,0xd51f2a],
+ 'ÖBB':[0xd7dadd,0xc82132,0xc82132],
+ 'RegioJet':[0xd7b928,0x252525,0x222222],
+ 'ČD':[0xd9e1e6,0x1472b8,0x1472b8],
+ 'CFL':[0xdce1e4,0xe42d39,0xe42d39],
+ 'SNCB':[0xe0e0df,0x202b36,0x202b36]
+};
+function setCompany(v){company=v;let a=companyStyles[v];bodyMat.color.setHex(a[0]);stripeMat.color.setHex(a[1]);for(let c of coaches){c.children.forEach(o=>{if(o.material&&o.material.color&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height===.18)o.material.color.setHex(a[1])})}document.querySelector('#company').textContent=v+' · BR 193';toast(v+' ausgewählt');}
+function toast(t){let e=document.querySelector('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display='none',1900)}
+document.querySelector('#companySelect').onchange=e=>setCompany(e.target.value);
+document.querySelector('#routeSelect').onchange=e=>{route=e.target.selectedIndex;dist=0;toast('Neue Strecke geladen');};
+const powerEl=document.querySelector('#power'),afbEl=document.querySelector('#afbSpeed');
+powerEl.oninput=e=>{power=+e.target.value;document.querySelector('#powerVal').textContent=power+'%';};
+afbEl.oninput=e=>{target=+e.target.value;document.querySelector('#afbVal').textContent=target;document.querySelector('#target').textContent=target;};
+document.querySelector('#camera').onclick=()=>{inside=!inside;document.querySelector('#camera').textContent=inside?'Außenkamera':'Führerstand';toast(inside?'Führerstandkamera':'Außenkamera');};
+document.querySelector('#lights').onclick=()=>{lights=!lights;document.querySelector('#lights').textContent=lights?'Licht EIN':'Licht AUS';document.querySelector('#lights').classList.toggle('on',lights);train.traverse(o=>{if(o.userData.lamp)o.material.color.setHex(lights?0xfff2bd:0x777777)});};
+document.querySelector('#doors').onclick=()=>{doors=!doors;document.querySelector('#doors').textContent=doors?'Türen OFFEN':'Türen ZU';toast(doors?'Türen geöffnet (Simulation)':'Türen geschlossen');};
+document.querySelector('#horn').onclick=()=>{hornUntil=performance.now()+800;toast('Signalhorn tief · simuliert');};
+document.querySelector('#afb').onclick=()=>{afb=!afb;document.querySelector('#afb').textContent=afb?'AFB EIN':'AFB AUS';document.querySelector('#afb').classList.toggle('on',afb);};
+document.querySelector('#brakeBtn').onclick=()=>{brake=brake?0:65;document.querySelector('#brakeBtn').classList.toggle('on',brake>0);document.querySelector('#brake').textContent=brake;};
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='w')power=Math.min(100,power+5);if(e.key.toLowerCase()==='s')power=Math.max(0,power-5);if(e.key===' ')brake=brake?0:60;if(e.key.toLowerCase()==='c')document.querySelector('#camera').click();powerEl.value=power;document.querySelector('#powerVal').textContent=power+'%';});
+const routeNames=[
+ ['Berlin Hauptbahnhof','Leipzig Hauptbahnhof','Erfurt Hauptbahnhof','Frankfurt (Main) Hauptbahnhof','Koblenz Hauptbahnhof','Mannheim Hauptbahnhof','München Hauptbahnhof'],
+ ['Zürich Hauptbahnhof','Basel SBB','Bern','Lausanne'],
+ ['Wien Hauptbahnhof','Linz Hauptbahnhof','Salzburg Hauptbahnhof','Innsbruck Hauptbahnhof'],
+ ['Praha hlavní nádraží','Brno hlavní nádraží','Ostrava hlavní nádraží'],
+ ['Luxembourg Gare','Liège-Guillemins','Bruxelles-Midi']
+];
+function activeStations(){return routeNames[route]||routeNames[0]}
+let lastStation=-1;
+function animate(){
+ requestAnimationFrame(animate);
+ let dt=Math.min(clock.getDelta(),.05);
+ if(afb&&brake===0){let diff=target-speed;power=Math.max(0,Math.min(100,diff*1.6+10));powerEl.value=power;document.querySelector('#powerVal').textContent=Math.round(power)+'%';}
+ let accel=power*.0065-brake*.014-(speed>230?0.12:0);
+ speed=Math.max(0,Math.min(230,speed+accel*dt*60));
+ if(doors)speed=Math.min(speed,0);
+ dist+=speed/3600*dt*60;
+ const worldZ=dist*.42;
+ train.position.z=-worldZ;
+ coaches.forEach((c,i)=>c.position.z=17+i*19-worldZ);
+ scenery.position.z=-worldZ;
+ // recycle scenery and NPC traffic for a continuous route
+ if(worldZ>250){let shift=Math.floor(worldZ/250)*250;worldZOffset=shift;}
+ npcTrains[0].position.z=95-worldZ+((worldZ/600|0)*600);
+ npcTrains[1].position.z=-150-worldZ+((worldZ/600|0)*600);
+ personGroup.position.z=-worldZ;
+ if(inside){
+  cab.position.set(0,1.8,-worldZ-3.8);
+  camera.position.set(0,2.2,-worldZ-4.3);camera.rotation.set(0,0,0);
+ }else{
+  cab.visible=false;camera.position.set(10,8,-worldZ-17);camera.lookAt(0,1.2,-worldZ-2);
+ }
+ cab.visible=inside;
+ let km=dist.toFixed(1),stations=activeStations(),index=Math.min(stations.length-1,Math.floor(dist/100));
+ let next=stations[Math.min(index+1,stations.length-1)]||'Streckenende';
+ document.querySelector('#speed').textContent=Math.round(speed);
+ document.querySelector('#brake').textContent=brake;
+ document.querySelector('#distance').textContent=km;
+ document.querySelector('#status').innerHTML='Nächster Halt: '+next+'<br>km '+km+' · '+(speed>0?'Fahrt':'Stillstand')+' · Vmax 230';
+ renderer.render(scene,camera);
+}
+const clock=new THREE.Clock();let worldZOffset=0;
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+addEventListener('resize',resize);
+setCompany('FlixTrain');animate();
 </script>
 </body></html>
